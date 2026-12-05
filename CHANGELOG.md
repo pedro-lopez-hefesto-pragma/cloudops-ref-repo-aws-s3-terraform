@@ -5,6 +5,18 @@ Todos los cambios notables a este módulo serán documentados en este archivo.
 El formato está basado en [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 y este proyecto adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.0] - Propuesto
+
+### Added
+- Variable opcional `bucket_policies` (default `{}`) para agregar sentencias de bucket policy por bucket (clave = clave de `s3_buckets_config`) fuera de `s3_buckets_config`. Solo la consume la policy, no el bucket, por lo que permite referenciar recursos que dependen del bucket (p. ej. ARN de una distribución de CloudFront en un OAC) sin ciclo en el grafo
+- Precondición que rechaza claves de `bucket_policies` inexistentes en `s3_buckets_config`, y validación de `effect` (`Allow`/`Deny`)
+- `examples/cloudfront-oac/` (patrón sin ciclo), `tests/cycle-legacy/` (reproduce el ciclo con la forma anterior) y `tests/bucket_policies.tftest.hcl` (`terraform test` con `mock_provider`)
+
+### Compatibilidad
+- Sin cambios para quien no usa `bucket_policies`: mismos recursos, mismas claves de `for_each` y mismas sentencias en las policies (verificado con las mismas aserciones contra `upstream/main`)
+- Un bucket que solo tenía Force SSL pasa de `aws_s3_bucket_policy.force_ssl_only` a `aws_s3_bucket_policy.combined` únicamente si se le agregan sentencias en `bucket_policies`
+- No cambian `required_version` ni la versión mínima del provider
+
 ## [Unreleased]
 
 ### Added

@@ -87,6 +87,9 @@ terraform-aws-s3-buckets-core/
 ├── outputs.tf               # Salidas del módulo
 ├── providers.tf             # Configuración de providers
 ├── variables.tf             # Variables de entrada
+├── examples/
+│   └── cloudfront-oac/      # Bucket + CloudFront OAC sin ciclo (bucket_policies)
+├── tests/                   # terraform test (mock_provider) y contraejemplo del ciclo
 └── sample/                  # Directorio ejemplo
     ├── README.md            # Documentación ejemplo
     ├── data.tf              # Datos del ejemplo
@@ -147,6 +150,7 @@ provider "aws" {
 | Nombre | Descripción | Tipo | Requerido | Default |
 |--------|-------------|------|-----------|---------|
 | s3_buckets_config | Configuración de buckets S3 | map(object()) | ✅ | - |
+| bucket_policies | Sentencias de bucket policy adicionales por bucket (clave = clave en `s3_buckets_config`), en variable separada para no formar ciclos con recursos que dependen del bucket | map(object()) | ❌ | `{}` |
 
 ## Estructura de Configuración
 
@@ -309,6 +313,51 @@ s3_buckets_config = {
   }
 }
 ```
+
+### Políticas adicionales en variable separada (`bucket_policies`)
+
+`policy_statements` vive dentro de `s3_buckets_config`, la misma variable que crea el bucket. Terraform trata cada variable de módulo como un único nodo del grafo: si una sentencia referencia un recurso que depende del bucket (por ejemplo el ARN de una distribución de CloudFront en la condición `AWS:SourceArn` de un OAC, y la distribución usa el dominio del bucket como origen), se forma el ciclo `bucket → variable → distribución → bucket` y `terraform validate` falla con `Error: Cycle`.
+
+`bucket_policies` es una variable separada que **solo consume la policy**, no el bucket, por lo que ese ciclo no se forma. Sus sentencias se agregan a la policy del bucket después de Force SSL y de `policy_statements`.
+
+```hcl
+module "s3" {
+  # ...
+  s3_buckets_config = {
+    "frontend" = {}
+  }
+
+  bucket_policies = {
+    "frontend" = {                       # misma clave que en s3_buckets_config
+      statements = [
+        {
+          sid       = "AllowCloudFrontOac"
+          effect    = "Allow"
+          actions   = ["s3:GetObject"]
+          resources = ["${module.s3.bucket_arns["frontend"]}/*"]
+          principals = {
+            type        = "Service"
+            identifiers = ["cloudfront.amazonaws.com"]
+          }
+          condition = [
+            {
+              test     = "StringEquals"
+              variable = "AWS:SourceArn"
+              values   = [aws_cloudfront_distribution.this.arn]
+            }
+          ]
+        }
+      ]
+    }
+  }
+}
+```
+
+Notas:
+- Los campos de cada sentencia son los mismos que los de `policy_statements`; `resources` vacío equivale al bucket y `bucket/*`. `effect` debe ser `Allow` o `Deny`.
+- Una clave de `bucket_policies` que no exista en `s3_buckets_config` se rechaza en el plan (no se ignora en silencio).
+- Un bucket que hasta ahora solo tenía Force SSL (`aws_s3_bucket_policy.force_ssl_only`) pasa a `aws_s3_bucket_policy.combined` al agregarle sentencias, igual que hoy al agregarle `policy_statements`. Revisar el plan de ese cambio.
+- Ejemplo sin ciclo: `examples/cloudfront-oac/` (la distribución se simula con `terraform_data`). Contraejemplo que reproduce el ciclo con la forma anterior: `tests/cycle-legacy/`.
 
 ## Valores de Salida
 | Nombre | Descripción | Tipo |
