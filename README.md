@@ -87,6 +87,7 @@ terraform-aws-s3-buckets-core/
 ├── outputs.tf               # Salidas del módulo
 ├── providers.tf             # Configuración de providers
 ├── variables.tf             # Variables de entrada
+├── tests/                   # terraform test (mock_provider)
 └── sample/                  # Directorio ejemplo
     ├── README.md            # Documentación ejemplo
     ├── data.tf              # Datos del ejemplo
@@ -147,6 +148,7 @@ provider "aws" {
 | Nombre | Descripción | Tipo | Requerido | Default |
 |--------|-------------|------|-----------|---------|
 | s3_buckets_config | Configuración de buckets S3 | map(object()) | ✅ | - |
+| s3_objects | Objetos S3 opcionales (semillas / placeholders) | map(object()) | ❌ | `{}` |
 
 ## Estructura de Configuración
 
@@ -310,6 +312,36 @@ s3_buckets_config = {
 }
 ```
 
+### Objetos S3 opcionales (`s3_objects`)
+
+Permite "sembrar" archivos chicos en los buckets del módulo, por ejemplo un artefacto placeholder que luego sobrescribe un pipeline de CI/CD. Es opcional (default `{}`); sin la variable no se crea ningún objeto.
+
+```hcl
+s3_objects = {
+  "bootstrap" = {                              # identificador lógico (estable)
+    bucket         = "artifacts"               # clave en s3_buckets_config
+    key            = "bootstrap/dummy.zip"
+    source         = "${path.module}/lambda/dummy.zip"
+    source_hash    = filemd5("${path.module}/lambda/dummy.zip")
+    content_type   = "application/zip"
+    tags           = { purpose = "bootstrap" }
+    ignore_changes = true                      # solo crear; no revertir cambios posteriores
+  }
+  "readme" = {
+    bucket  = "artifacts"
+    key     = "docs/README.txt"
+    content = "texto de ejemplo"
+  }
+}
+```
+
+- Cada objeto define exactamente uno de `content`, `content_base64` o `source` (se rechaza otra combinación).
+- `bucket` debe ser una clave de `s3_buckets_config`; si no existe, el plan falla con un mensaje claro.
+- `ignore_changes = true` crea el objeto en `aws_s3_object.seeded`, que ignora cambios posteriores de contenido, `content_type` y tags (el bloque `lifecycle` no admite valores dinámicos, por eso es un recurso aparte). Por defecto (`false`) Terraform mantiene el contenido (`aws_s3_object.this`). Quitar el objeto del mapa lo elimina del bucket en ambos casos.
+- En buckets con KMS, usar `source_hash` en lugar de `etag` para detectar cambios de contenido.
+- Pensado para archivos chicos; no es un mecanismo de despliegue de contenido.
+- Output: `s3_objects` (bucket y key de cada objeto).
+
 ## Valores de Salida
 | Nombre | Descripción | Tipo |
 |--------|-------------|------|
@@ -328,6 +360,7 @@ s3_buckets_config = {
 | buckets_with_logging | Buckets con Access Logging | map(object) |
 | buckets_with_notifications | Buckets con notificaciones (Lambda, SQS, SNS, EventBridge) | map(object) |
 | buckets_with_cors | Buckets con configuración CORS | map(object) |
+| s3_objects | Objetos S3 creados desde `s3_objects` (bucket y key) | map(object) |
 | module_summary | Resumen de configuración | object |
 | account_id | ID de cuenta AWS | string |
 | region | Región AWS | string |
