@@ -9,8 +9,12 @@ y este proyecto adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.0.h
 
 ### Added
 - Variable opcional `bucket_policies` (default `{}`) para agregar sentencias de bucket policy por bucket (clave = clave de `s3_buckets_config`) fuera de `s3_buckets_config`. Solo la consume la policy, no el bucket, por lo que permite referenciar recursos que dependen del bucket (p. ej. ARN de una distribución de CloudFront en un OAC) sin ciclo en el grafo
-- Precondición que rechaza claves de `bucket_policies` inexistentes en `s3_buckets_config`, y validación de `effect` (`Allow`/`Deny`)
-- `examples/cloudfront-oac/` (patrón sin ciclo), `tests/cycle-legacy/` (reproduce el ciclo con la forma anterior) y `tests/bucket_policies.tftest.hcl` (`terraform test` con `mock_provider`)
+- Precondición que rechaza claves de `bucket_policies` inexistentes en `s3_buckets_config`, validación de `effect` (`Allow`/`Deny`) y de que cada entrada tenga al menos una sentencia; `nullable = false` (`null` equivale a `{}`)
+- Las claves de `for_each` salen de `keys(var.bucket_policies)`, no del largo de `statements`: una lista con largo desconocido en plan no rompe el plan
+- `examples/cloudfront-oac/` (patrón sin ciclo), `examples/cloudfront-oac/cycle-legacy.tf.txt` (reproduce el ciclo con la forma anterior; `.txt` para no romper un `validate` recursivo), `tests/bucket_policies.tftest.hcl` y `tests/unknown-length/` (`terraform test` con `mock_provider`)
+
+### Changed
+- Se eliminó el local interno `buckets_with_policies` (quedó sin uso; no es un output ni una variable)
 
 ### Compatibilidad
 - Sin cambios para quien no usa `bucket_policies`: mismos recursos, mismas claves de `for_each` y mismas sentencias en las policies (verificado con las mismas aserciones contra `upstream/main`)

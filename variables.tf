@@ -300,7 +300,8 @@ variable "bucket_policies" {
       })), [])
     }))
   }))
-  default = {}
+  default  = {}
+  nullable = false
 
   validation {
     condition = alltrue([
@@ -309,5 +310,12 @@ variable "bucket_policies" {
       ])
     ])
     error_message = "El effect de cada sentencia en bucket_policies debe ser: Allow, Deny."
+  }
+
+  validation {
+    condition = alltrue([
+      for k, v in var.bucket_policies : length(v.statements) > 0
+    ])
+    error_message = "Cada entrada de bucket_policies debe tener al menos una sentencia en statements (quitá la entrada si no hay nada que agregar)."
   }
 }

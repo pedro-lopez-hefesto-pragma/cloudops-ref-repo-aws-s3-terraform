@@ -96,7 +96,7 @@ resource "aws_s3_bucket_policy" "force_ssl_only" {
   provider = aws.project
   for_each = {
     for k, v in var.s3_buckets_config : k => v
-    if v.force_ssl == true && length(v.policy_statements) == 0 && !contains(keys(local.bucket_policy_extra_statements), k)
+    if v.force_ssl == true && length(v.policy_statements) == 0 && !contains(keys(var.bucket_policies), k)
   }
 
   bucket = aws_s3_bucket.this[each.key].id

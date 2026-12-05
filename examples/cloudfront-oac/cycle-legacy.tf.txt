@@ -8,7 +8,10 @@
 #   terraform init -backend=false && terraform validate
 #   -> Error: Cycle: ...
 #
-# No se ejecuta como parte de `terraform test`; es documentación ejecutable del problema.
+# Este archivo es .txt a propósito: NO es parte del ejemplo y no valida, así que no
+# rompe un `terraform validate` recursivo. Para reproducir el ciclo, copiarlo como
+# main.tf en un directorio nuevo ubicado dentro de examples/ (el source relativo
+# "../../" del módulo supone examples/<dir>/) y ajustar el path si es otro lugar.
 
 terraform {
   required_providers {

@@ -233,8 +233,8 @@ run "extra_statements_without_force_ssl" {
   }
 }
 
-# Una entrada con lista vacía no cambia nada
-run "empty_statements_are_a_noop" {
+# bucket_policies = null equivale a {} (nullable = false)
+run "null_is_same_as_empty" {
   command = apply
 
   providers = {
@@ -242,15 +242,12 @@ run "empty_statements_are_a_noop" {
   }
 
   variables {
-    bucket_policies = {
-      "assets" = { statements = [] }
-      "plain"  = { statements = [] }
-    }
+    bucket_policies = null
   }
 
   assert {
     condition     = keys(aws_s3_bucket_policy.force_ssl_only) == ["assets"] && keys(aws_s3_bucket_policy.combined) == ["data"]
-    error_message = "statements = [] no debe mover ni crear policies"
+    error_message = "null debe comportarse como {}"
   }
 }
 
@@ -300,6 +297,39 @@ run "reject_invalid_effect" {
           }
         ]
       }
+    }
+  }
+
+  expect_failures = [var.bucket_policies]
+}
+
+# Una entrada con lista vacía se rechaza (no se descarta en silencio), exista o no el bucket
+run "reject_empty_statements_existing_bucket" {
+  command = plan
+
+  providers = {
+    aws.project = aws
+  }
+
+  variables {
+    bucket_policies = {
+      "assets" = { statements = [] }
+    }
+  }
+
+  expect_failures = [var.bucket_policies]
+}
+
+run "reject_empty_statements_unknown_bucket" {
+  command = plan
+
+  providers = {
+    aws.project = aws
+  }
+
+  variables {
+    bucket_policies = {
+      "typo" = { statements = [] }
     }
   }
 

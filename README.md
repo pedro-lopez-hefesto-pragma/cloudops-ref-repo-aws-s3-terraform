@@ -89,7 +89,7 @@ terraform-aws-s3-buckets-core/
 ├── variables.tf             # Variables de entrada
 ├── examples/
 │   └── cloudfront-oac/      # Bucket + CloudFront OAC sin ciclo (bucket_policies)
-├── tests/                   # terraform test (mock_provider) y contraejemplo del ciclo
+├── tests/                   # terraform test (mock_provider); tests/unknown-length/: caso con largo desconocido en plan
 └── sample/                  # Directorio ejemplo
     ├── README.md            # Documentación ejemplo
     ├── data.tf              # Datos del ejemplo
@@ -354,10 +354,10 @@ module "s3" {
 ```
 
 Notas:
-- Los campos de cada sentencia son los mismos que los de `policy_statements`; `resources` vacío equivale al bucket y `bucket/*`. `effect` debe ser `Allow` o `Deny`.
-- Una clave de `bucket_policies` que no exista en `s3_buckets_config` se rechaza en el plan (no se ignora en silencio).
+- Los campos de cada sentencia son los mismos que los de `policy_statements`; `resources` vacío equivale al bucket y `bucket/*`. `effect` debe ser `Allow` o `Deny`. Cada entrada debe tener al menos una sentencia (`statements = []` se rechaza); si la lista se arma con `cond ? [...] : []`, quitá la entrada en lugar de dejarla vacía (el largo puede conocerse recién en el apply: la validación queda pendiente y el plan no falla). `bucket_policies = null` equivale a `{}`.
+- Una clave de `bucket_policies` que no exista en `s3_buckets_config` se rechaza en el plan (no se ignora en silencio), también si su lista de sentencias es vacía o está calculada.
 - Un bucket que hasta ahora solo tenía Force SSL (`aws_s3_bucket_policy.force_ssl_only`) pasa a `aws_s3_bucket_policy.combined` al agregarle sentencias, igual que hoy al agregarle `policy_statements`. Revisar el plan de ese cambio.
-- Ejemplo sin ciclo: `examples/cloudfront-oac/` (la distribución se simula con `terraform_data`). Contraejemplo que reproduce el ciclo con la forma anterior: `tests/cycle-legacy/`.
+- Ejemplo sin ciclo: `examples/cloudfront-oac/` (la distribución se simula con `terraform_data`). Contraejemplo que reproduce el ciclo con la forma anterior: `examples/cloudfront-oac/cycle-legacy.tf.txt` (es `.txt` a propósito para no romper un `terraform validate` recursivo; instrucciones dentro del archivo).
 
 ## Valores de Salida
 | Nombre | Descripción | Tipo |

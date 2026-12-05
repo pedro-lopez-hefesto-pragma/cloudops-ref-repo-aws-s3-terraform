@@ -9,7 +9,7 @@
 #
 # Para no depender de CloudFront, la distribución se simula con terraform_data.
 # En un caso real reemplazar por aws_cloudfront_distribution y su .arn.
-# Contraejemplo (forma anterior, forma el ciclo): tests/cycle-legacy/
+# Contraejemplo (forma anterior, forma el ciclo): cycle-legacy.tf.txt
 
 terraform {
   required_version = ">= 1.4"
