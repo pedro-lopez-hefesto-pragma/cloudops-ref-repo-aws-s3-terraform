@@ -296,7 +296,8 @@ variable "s3_objects" {
     tags           = optional(map(string), {})
     ignore_changes = optional(bool, false)
   }))
-  default = {}
+  default  = {}
+  nullable = false
 
   validation {
     condition = alltrue([

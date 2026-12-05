@@ -238,3 +238,56 @@ run "seed_v2_only_managed_changes" {
     error_message = "El objeto semilla no debe actualizarse (ignore_changes)"
   }
 }
+
+# s3_objects = null equivale a {} (nullable = false)
+run "null_is_same_as_empty" {
+  command = apply
+
+  providers = {
+    aws.project = aws
+  }
+
+  variables {
+    s3_objects = null
+  }
+
+  assert {
+    condition     = output.s3_objects == {}
+    error_message = "null debe comportarse como {}"
+  }
+}
+
+# Cambiar ignore_changes en un objeto existente SIN bloque moved recrea el objeto
+# (cambia de aws_s3_object.this a .seeded): el version_id (mock) cambia. Ver README.
+run "flip_before" {
+  command = apply
+
+  providers = {
+    aws.project = aws
+  }
+
+  variables {
+    s3_objects = {
+      "k" = { bucket = "assets", key = "flip", content = "v1" }
+    }
+  }
+}
+
+run "flip_without_moved_recreates" {
+  command = apply
+
+  providers = {
+    aws.project = aws
+  }
+
+  variables {
+    s3_objects = {
+      "k" = { bucket = "assets", key = "flip", content = "v1", ignore_changes = true }
+    }
+  }
+
+  assert {
+    condition     = output.s3_objects["k"].version_id != run.flip_before.s3_objects["k"].version_id
+    error_message = "Sin moved, cambiar ignore_changes debe recrear el objeto"
+  }
+}
